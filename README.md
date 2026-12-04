@@ -25,7 +25,7 @@ Browser
 Frontend container (Nginx + React static build)
   |  /api/* and /actuator/*
   v
-Backend container (Spring Boot, port 8082)
+Backend container (Spring Boot, port 8080; host port 8082)
   |
   | JDBC
   v
@@ -71,6 +71,7 @@ The EKS version is controlled by the Terraform input variable `cluster_version`;
 ├── versions.tf
 ├── variables.tf
 ├── outputs.tf
+├── k8s/              # application manifests (EKS deployment still in progress)
 ├── modules/
 │   ├── network/
 │   ├── iam/
