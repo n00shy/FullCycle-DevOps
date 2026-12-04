@@ -15,6 +15,9 @@ spring:
       ddl-auto: validate
     properties:
       hibernate.jdbc.time_zone: UTC
+  session:
+    jdbc:
+      initialize-schema: never
   flyway:
     enabled: true
     locations: classpath:db/migration
