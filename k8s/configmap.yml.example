@@ -1,0 +1,10 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: backend-config
+  namespace: fullcycle-devops
+data:
+  DB_URL: jdbc:postgresql://<rds-endpoint>:5432/<db-name>
+  DB_USERNAME: <db-username>
+  APP_BOOTSTRAP_ADMIN_USERNAME: <admin-username>
+  APP_BOOTSTRAP_ADMIN_EMAIL: <admin-email>

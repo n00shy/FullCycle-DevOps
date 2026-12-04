@@ -2,7 +2,7 @@
 
 A hands-on DevOps portfolio project that combines a Terraform-managed AWS foundation with a containerized Notes application. The project is being developed incrementally to practice infrastructure provisioning, Docker, Kubernetes/EKS, CI/CD, security, and observability.
 
-> **Current status:** The React frontend, Spring Boot backend, and PostgreSQL database are implemented for local development with Docker Compose. The AWS VPC, EKS cluster, managed node group, IAM integrations, and private RDS foundation are also part of the project. Deploying the application workloads to EKS, then adding CI/CD and monitoring, remains planned work.
+> **Current status:** The React frontend, Spring Boot backend, and PostgreSQL database are implemented for local development with Docker Compose. The AWS VPC, EKS cluster, managed node group, IAM integrations, and private RDS foundation are also part of the project. Deploying the application workloads to EKS, then adding continuous delivery and monitoring, remains planned work. CI runs backend tests and the frontend build.
 
 ## Application
 
@@ -34,6 +34,8 @@ PostgreSQL container (port 5432 inside Compose network)
   v
 Named Docker volume: postgres_data
 ```
+
+Sessions are stored in PostgreSQL (Spring Session JDBC), so any backend replica can serve a user. Only the Actuator health endpoints are public.
 
 Nginx proxies API and Actuator requests to the backend, so the browser can use the frontend origin instead of requiring a separate API host.
 
@@ -243,7 +245,7 @@ For the local application, use `docker compose down`. Use `docker compose down -
 - [x] Build the AWS VPC, EKS managed-node-group, IAM integration, and private RDS foundation
 - [ ] Deploy the application workloads to EKS
 - [ ] Connect the EKS-hosted backend to private RDS
-- [ ] Add continuous integration (CI)
+- [x] Add continuous integration (CI): backend tests and frontend build
 - [ ] Add continuous delivery/deployment (CD)
 - [ ] Add monitoring and observability
 
