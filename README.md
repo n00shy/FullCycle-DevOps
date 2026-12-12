@@ -1,75 +1,128 @@
 # FullCycle DevOps
 
-A hands-on DevOps portfolio project that combines a Terraform-managed AWS foundation with a containerized Notes application. The project is being developed incrementally to practice infrastructure provisioning, Docker, Kubernetes/EKS, CI/CD, security, and observability.
+A practical, end-to-end DevOps learning project built around a containerized Notes application and an AWS infrastructure foundation. It brings together application containers, Infrastructure as Code, Kubernetes, managed cloud services, and the workflows used to operate an application.
 
-> **Current status:** The React frontend, Spring Boot backend, and PostgreSQL database are implemented for local development with Docker Compose. The AWS VPC, EKS cluster, managed node group, IAM integrations, and private RDS foundation are also part of the project. Deploying the application workloads to EKS, then adding CI/CD and monitoring, remains planned work.
+This is an **experimental and educational project**, not a production-ready product or a claim that every planned stage is complete. The repository is public intentionally: you can study the implementation, clone it, adapt the configuration, and use it as a starting point for your own environment.
 
-## Application
+## Project goals
 
-The current local application is a Notes web app with a frontend, API backend, and relational database.
+- Build and run a multi-tier application locally with Docker Compose.
+- Provision AWS networking and compute/database infrastructure using modular Terraform.
+- Prepare Kubernetes manifests for deploying the frontend and backend to Amazon EKS.
+- Practice configuration management, secrets injection, health checks, and workload deployment.
+- Extend the project incrementally with CI/CD and monitoring/observability.
 
-- **Frontend:** React 18, TypeScript, Vite, and Lucide React. The production image serves the built frontend through Nginx.
-- **Backend:** Java 21, Spring Boot 3.5, Spring Web, Spring Security, Spring Data JPA, Bean Validation, and Flyway database migrations.
-- **Database:** PostgreSQL 16 for the local Docker Compose stack.
-- **Application capabilities:** User authentication, user-owned notes, note creation/read/update/delete operations, search and category filtering, and audit events for note changes.
-- **Health and metrics:** Spring Boot Actuator health endpoints and Prometheus metrics registry.
-- **Containers:** Multi-stage Docker builds for the frontend and backend.
-
-### Local application architecture
+## Architecture overview
 
 ```text
-Browser
-  |
-  | http://localhost:80
-  v
-Frontend container (Nginx + React static build)
-  |  /api/* and /actuator/*
-  v
-Backend container (Spring Boot, port 8082)
-  |
-  | JDBC
-  v
-PostgreSQL container (port 5432 inside Compose network)
-  |
-  v
-Named Docker volume: postgres_data
+                         Local development
+Browser ──HTTP──> Nginx / React frontend
+                       │ /api/*
+                       ▼
+                 Spring Boot backend
+                       │ JDBC
+                       ▼
+                  PostgreSQL
+
+
+                         AWS environment
+                 ┌─────────────────────────────┐
+                 │             VPC             │
+                 │                             │
+Internet ──> Public subnets ──> NAT Gateway    │
+                 │                             │
+                 │ Private subnets              │
+                 │   ├── EKS managed nodes      │
+                 │   │     ├── Frontend Pods    │
+                 │   │     └── Backend Pods     │
+                 │   └── Private RDS PostgreSQL │
+                 └─────────────────────────────┘
 ```
 
-Nginx proxies API and Actuator requests to the backend, so the browser can use the frontend origin instead of requiring a separate API host.
+The local Docker Compose stack and the AWS/EKS environment are separate deployment paths. Compose is used for local application development; Terraform provisions the AWS foundation; the Kubernetes manifests describe the workloads intended for EKS.
 
-## AWS infrastructure
+## Application stack
 
-The Terraform configuration provisions the cloud foundation used for the broader DevOps practice project.
+| Layer | Technology | Responsibility |
+|---|---|---|
+| Frontend | React 18, TypeScript, Vite | Notes user interface |
+| Web server | Nginx | Serves the frontend build and proxies API requests |
+| Backend | Java 21, Spring Boot 3.5 | REST API, authentication, business logic |
+| Persistence | Spring Data JPA, Flyway | Database access and schema migrations |
+| Database | PostgreSQL 16 | Stores application data |
+| Containers | Docker, Docker Compose | Local multi-container environment |
 
-- **Amazon VPC:** CIDR `10.0.0.0/16`, with public and private subnets across two Availability Zones.
-- **Public networking:** One Internet Gateway and a shared public route table for both public subnets.
-- **Private networking:** One NAT Gateway in public subnet A; private subnet route tables send outbound internet traffic through it. This reduces cost compared with one NAT Gateway per Availability Zone, but is not a highly available NAT design.
-- **Amazon EKS:** EKS cluster with a managed node group in private subnets. The public Kubernetes API endpoint is restricted to configured client CIDRs; private endpoint access is enabled.
-- **EKS Pod Identity:** The `eks-pod-identity-agent` add-on and a Pod Identity association for `kube-system/aws-node`, using the `CloudOpsEKSCNIRole` IAM role for the VPC CNI.
-- **Amazon RDS for PostgreSQL:** Private, encrypted, Single-AZ database configured with automated backup retention set to zero for this disposable learning environment.
-- **IAM:** The Terraform configuration looks up existing project IAM roles for the EKS cluster, node group, CNI, and AWS Load Balancer Controller. The current IAM module does not create those roles.
+The application includes user authentication, user-owned notes, create/read/update/delete operations, search and category filtering, and audit events for note changes. Spring Boot Actuator provides health endpoints, and the backend includes the Prometheus metrics registry.
 
-### Current EKS configuration
+## AWS infrastructure (Terraform)
 
-- Region: `us-east-1`
-- Cluster: `fullcycle-devops`
-- Managed node group: `fullcycle-devops-nodes`
-- Node instance type: `t3.medium`
-- Desired / minimum / maximum nodes: `2 / 2 / 2`
-- Node placement: private subnets in two Availability Zones
-- Authentication mode: `API_AND_CONFIG_MAP`
-- CNI permissions: `CloudOpsEKSCNIRole` associated with `kube-system/aws-node` through EKS Pod Identity
+The root Terraform configuration uses reusable modules for the main infrastructure components.
 
-The EKS version is controlled by the Terraform input variable `cluster_version`; check the active configuration for its current value.
+- **VPC and networking:** VPC `10.0.0.0/16`, public and private subnets across two Availability Zones, an Internet Gateway, and route tables.
+- **NAT:** One NAT Gateway is used for private-subnet outbound connectivity to reduce learning-environment cost. It is not a highly available multi-AZ NAT design.
+- **Amazon EKS:** EKS cluster with a managed node group placed in private subnets. The Kubernetes API public endpoint is restricted by a configurable client CIDR allowlist; private endpoint access is also enabled.
+- **EKS Pod Identity / VPC CNI:** The configuration uses the EKS Pod Identity Agent and associates the CNI role with the `aws-node` service account.
+- **Amazon RDS for PostgreSQL:** Private database deployment in the VPC, intended for access from the application workload rather than directly from the public internet.
+- **IAM:** The IAM module looks up the project IAM roles used by EKS and its integrations. Those roles must already exist in the AWS account.
 
-## Repository structure
+### Current project configuration
+
+The committed `terraform.tfvars` is an example starting configuration for this learning project. Review and adapt it to your AWS account before provisioning.
+
+| Setting | Current example |
+|---|---|
+| AWS region | `us-east-1` |
+| Project / EKS cluster | `fullcycle-devops` |
+| EKS Kubernetes version | `1.35` |
+| Managed node group | `fullcycle-devops-nodes` |
+| Worker instance type | `t3.medium` |
+| Desired / minimum / maximum nodes | `2 / 2 / 2` |
+| VPC CIDR | `10.0.0.0/16` |
+| Database name | `fullcycle` |
+| Database username | `dbadmin` |
+| RDS instance class | `db.t3.micro` |
+
+The database name and username above are the shared application database settings used by the Terraform RDS configuration and the Kubernetes ConfigMap. The database password is supplied separately as a Terraform input and Kubernetes Secret value.
+
+## Kubernetes manifests
+
+The `k8s/` directory contains the Kubernetes resources prepared for the `fullcycle-devops` namespace:
+
+- Namespace and ServiceAccount.
+- Frontend and backend Deployments.
+- Frontend and backend Services.
+- ConfigMap for non-sensitive backend configuration.
+- Secret manifest for the database and bootstrap administrator passwords.
+- Ingress manifest for routing configuration.
+
+The backend Deployment consumes ordinary configuration from `backend-config` and password values from `backend-secret`. It defines startup, readiness, and liveness probes against the Spring Boot Actuator health endpoints. The frontend and backend Deployments are configured with two replicas and resource requests/limits.
+
+The manifests are templates for your environment. Before applying them, update the database endpoint in `k8s/config-map.yml`, set the matching database password and bootstrap administrator password in `k8s/secret.yml`, and verify the container image names/tags and ingress settings.
+
+### Configuration files and reuse
+
+The repository intentionally includes the example `terraform.tfvars`, ConfigMap, and Secret manifest so that someone studying or reusing the project can see the expected inputs and how the components connect. The committed password values in the Kubernetes Secret are **placeholders**, not credentials to use as-is.
+
+When adapting the project:
+
+1. Update `aws_region` and `aws_profile` in `terraform.tfvars` for your AWS setup.
+2. Set `cluster_endpoint_public_access_cidrs` to the public IPv4 address from which you will access the EKS API, in `/32` CIDR format. Do not leave the example placeholder.
+3. Provide a database password through the Terraform variable `db_password` (for example, add it to your local `terraform.tfvars`).
+4. After RDS is created, copy its endpoint into `SPRING_DATASOURCE_URL` in `k8s/config-map.yml`. Keep the database name as `fullcycle`.
+5. Set `DB_PASSWORD` and `APP_BOOTSTRAP_ADMIN_PASSWORD` in `k8s/secret.yml` to values you choose for your own environment.
+6. Make sure the RDS security group permits PostgreSQL traffic only from the intended EKS workload/node security group.
+
+The sample values are there to explain the configuration. Never reuse a real password, AWS credential, or personal access token in a public repository. Do not use the example passwords in a live environment.
+
+## Repository layout
 
 ```text
 .
 ├── main.tf
 ├── providers.tf
 ├── versions.tf
-├── variables.tf
+├── var.tf
+├── terraform.tfvars
 ├── outputs.tf
 ├── modules/
 │   ├── network/
@@ -81,170 +134,177 @@ The EKS version is controlled by the Terraform input variable `cluster_version`;
 │   ├── Dockerfile
 │   ├── nginx.local.conf
 │   └── src/
-└── backend/
-    ├── Dockerfile
-    ├── pom.xml
-    └── src/
+├── backend/
+│   ├── Dockerfile
+│   ├── pom.xml
+│   └── src/
+└── k8s/
+    ├── namespace.yml
+    ├── serviceaccount.yml
+    ├── config-map.yml
+    ├── secret.yml
+    ├── frontend.yml
+    ├── frontendsvc.yml
+    ├── backend.yml
+    ├── backendsvc.yml
+    └── ingress.yml
 ```
-
-Terraform state, saved plans, and local variable files should remain out of Git. Keep secrets and generated state out of the repository.
 
 ## Run the application locally
 
-### Prerequisites
+### Requirements
 
 - Docker Engine
-- Docker Compose v2 (the `docker compose` command)
-- Ports `80` and `8082` available on the host
+- Docker Compose v2
+- Host ports `80` and `8082` available
 
-### Start the stack
-
-From the repository root:
+Start the stack from the repository root:
 
 ```bash
 docker compose up -d --build
 docker compose ps
 ```
 
-Open the frontend:
+Open the application at [http://localhost](http://localhost). The backend is also published on `http://localhost:8082` for direct development/testing access.
 
-- Web app: [http://localhost](http://localhost)
-- Backend port (direct access, when needed): `http://localhost:8082`
-
-The frontend Nginx configuration proxies `/api/` and `/actuator/` to the backend container. PostgreSQL is intended to be accessed by the backend over the internal Compose network.
-
-### View logs and stop the stack
+Useful commands:
 
 ```bash
 # Follow all service logs
 docker compose logs -f
 
-# Follow only backend logs
+# Follow backend logs
 docker compose logs -f backend
 
-# Stop containers and preserve database data in the named volume
+# Stop containers and keep the named PostgreSQL volume
 docker compose down
 
-# Stop containers and delete the local database volume (destructive)
+# Stop containers and delete the local database volume/data
 docker compose down -v
 ```
 
-The Compose configuration currently uses local-development database credentials and disables the secure-cookie flag for localhost. These settings are for local practice only, not for a public or production deployment. Do not expose this Compose stack to the internet with the development credentials unchanged.
+The current Compose file has its own local-development PostgreSQL defaults. The AWS/EKS database configuration is separate and uses `fullcycle` / `dbadmin` as documented above.
 
-## Configure and apply Terraform
+## Provision AWS infrastructure
 
-### Prerequisites
+### Requirements
 
-- An AWS account and AWS CLI configured with an identity that has the required permissions
-- Terraform `>= 1.5.0` and the AWS provider `~> 6.0`
-- `kubectl`
-- The required project IAM roles already present in the AWS account
-- Local Terraform inputs, including your public IPv4 address and a database password
+- An AWS account.
+- AWS CLI configured with the identity/profile you intend to use.
+- Terraform `>= 1.5.0` and AWS provider `~> 6.0`.
+- `kubectl`.
+- The IAM roles referenced by the Terraform IAM module already created in your AWS account.
+- A public IPv4 address for the EKS API allowlist.
+- A database password supplied through Terraform input.
 
-Create a local `terraform.tfvars` file in the repository root. Do not commit it: it contains environment-specific values and a database password.
+Review `terraform.tfvars` and replace account-specific/example values. The EKS API endpoint allowlist must contain the public IPv4 address of the machine running kubectl, as a single-host CIDR ending in `/32`. It is not your private LAN address.
 
-The EKS public API endpoint is restricted by `cluster_endpoint_public_access_cidrs`. Add the **public IPv4 address of the machine running kubectl** as a single-host CIDR ending in `/32`; do not use your private LAN address.
-
-Get the current public IPv4 address:
+To check your current public IPv4 address:
 
 ```bash
 curl -4 https://checkip.amazonaws.com
 ```
 
-Example Terraform inputs (replace the example values with your own):
-
-```hcl
-cluster_endpoint_public_access_cidrs = ["YOUR_PUBLIC_IPV4/32"]
-db_password                           = "REPLACE_WITH_A_STRONG_PASSWORD"
-```
-
-Keep any other required Terraform variables in the same local file. Never publish your actual password or `terraform.tfvars`.
-
-Initialize and validate the configuration, then review the plan before applying:
+Initialize, format, validate, and review the plan:
 
 ```bash
 terraform init
 terraform fmt -recursive
 terraform validate
 terraform plan
-# Apply only after reviewing the plan:
+```
+
+Apply only after reviewing the plan and expected AWS charges:
+
+```bash
 terraform apply
 ```
 
-Configure kubectl and check cluster health:
+Configure kubectl:
 
 ```bash
 aws eks update-kubeconfig --region us-east-1 --name fullcycle-devops
 kubectl get nodes -o wide
 kubectl get pods -A
 kubectl get daemonset aws-node -n kube-system
-kubectl get pods -n kube-system -o wide
 ```
 
-The expected baseline is for managed nodes to be `Ready`, `aws-node` pods to be running on the nodes, and CoreDNS to become `Running`.
+The expected baseline is for the managed nodes to become `Ready`, the VPC CNI pods to run, and core system workloads such as CoreDNS to become healthy.
+
+## Deploy the Kubernetes workloads
+
+After the cluster is ready and the ConfigMap/Secret values, database endpoint, and image references have been adapted, apply the manifests:
+
+```bash
+kubectl apply -f k8s/namespace.yml
+kubectl apply -f k8s/
+kubectl get all -n fullcycle-devops
+kubectl get pods -n fullcycle-devops -w
+```
+
+Check the actual manifest settings and AWS prerequisites before applying. In particular, the RDS endpoint must be reachable from the backend workload, and the ingress controller required by `k8s/ingress.yml` must be installed and configured in the cluster.
 
 ## Troubleshooting notes
 
 ### VPC CNI and node readiness
 
-During initial cluster setup, the VPC CNI could not call EC2 APIs because it did not have the required IAM permissions through Pod Identity. The issue was resolved by:
-
-1. Installing the `eks-pod-identity-agent` EKS add-on.
-2. Associating `CloudOpsEKSCNIRole` with the `aws-node` service account in namespace `kube-system`.
-3. Ensuring the managed node group depends on the Pod Identity association in Terraform.
-4. Restarting the `aws-node` DaemonSet and verifying node and system-pod readiness.
-
-### EKS API access after a public IP change
-
-The public API endpoint is restricted by `cluster_endpoint_public_access_cidrs`. If the client public IP changes, update the Terraform allowlist to the new IP in `/32` format and apply the change. Until then, the client may not be able to reach the endpoint.
-
-Network allowlisting is separate from Kubernetes authentication and authorization. The allowlist determines which client IPs can reach the endpoint; EKS access configuration and IAM identity mappings determine which identities can authenticate and what they can do.
+The VPC CNI needs the required EC2 permissions. This project uses EKS Pod Identity for the CNI role. Verify that the Pod Identity Agent add-on is installed and that the role association targets the `aws-node` service account in the `kube-system` namespace.
 
 Useful checks:
 
 ```bash
-aws eks describe-cluster --region us-east-1 --name fullcycle-devops \
-  --query 'cluster.resourcesVpcConfig.{Public:endpointPublicAccess,Private:endpointPrivateAccess,AllowedCIDRs:publicAccessCidrs}'
-
-kubectl get nodes
-kubectl get configmap aws-auth -n kube-system -o yaml
+kubectl get pods -n kube-system -o wide
+kubectl get daemonset aws-node -n kube-system
+kubectl describe pod -n kube-system -l k8s-app=aws-node
 ```
 
-Do not open the Kubernetes API to `0.0.0.0/0` as a workaround.
+### EKS API access after a public IP change
 
-## Cost and security considerations
+If your public IP changes, update `cluster_endpoint_public_access_cidrs` in `terraform.tfvars` and apply the Terraform change. Until the allowlist is updated, your client may not be able to reach the EKS API endpoint.
 
-This is a learning environment, not a production-ready reference architecture.
+Network allowlisting is separate from Kubernetes authentication and authorization: the CIDR controls which client IPs can reach the endpoint, while EKS access configuration and IAM mappings determine which identities can authenticate and what they can do. Do not open the Kubernetes API to `0.0.0.0/0` as a workaround.
 
-- EKS, EC2 worker nodes, NAT Gateway, public IPv4 addresses, and RDS can incur charges while running.
-- One NAT Gateway reduces cost but creates a single point of failure and incurs hourly and data-processing charges.
-- RDS is private, encrypted, Single-AZ, and configured without automated backup retention for disposable practice data. Do not use these data-protection settings for important or production data.
-- The RDS security group should allow PostgreSQL (`5432/tcp`) only from the intended EKS workload/node security group.
-- Keep the EKS API allowlist narrow.
-- Never commit AWS credentials, database passwords, `terraform.tfstate`, secret-bearing `.tfvars` files, or saved Terraform plans.
+## Cost and security notes
+
+This repository is designed for learning and experimentation. It is not a production-ready reference architecture.
+
+- EKS, EC2 worker nodes, NAT Gateway, public IPv4 addresses, and RDS can incur AWS charges while running.
+- A single NAT Gateway lowers cost compared with a NAT Gateway in every Availability Zone, but it is a single point of failure.
+- The RDS configuration is intended for disposable practice data. Review backup retention, availability, encryption, and recovery requirements before using important data.
+- Keep RDS private and restrict PostgreSQL access to the intended application security group.
+- Keep the EKS API CIDR allowlist narrow.
+- Replace all placeholder passwords before deploying your own environment. Never reuse credentials from another account or service.
 
 ## Cleanup
 
-When finished with an AWS practice session, review which resources and data must be retained, then run:
+When you finish an AWS practice session, inspect what will be deleted:
 
 ```bash
 terraform plan -destroy
+```
+
+If the plan is correct, destroy the resources:
+
+```bash
 terraform destroy
 ```
 
-Verify that resources have been deleted. NAT Gateway and RDS are particularly important to remove when no longer needed to avoid ongoing charges.
+Verify the AWS resources are removed. NAT Gateway and RDS can continue generating charges while they exist.
 
-For the local application, use `docker compose down`. Use `docker compose down -v` only when you intentionally want to delete the local PostgreSQL volume and its data.
+For the local stack, run `docker compose down`. Use `docker compose down -v` only when you intentionally want to remove the local PostgreSQL volume and its data.
 
-## Roadmap
+## Project status and roadmap
 
-- [x] Build a local Notes frontend, backend API, and PostgreSQL stack with Docker Compose
-- [x] Build the AWS VPC, EKS managed-node-group, IAM integration, and private RDS foundation
-- [ ] Deploy the application workloads to EKS
-- [ ] Connect the EKS-hosted backend to private RDS
-- [ ] Add continuous integration (CI)
-- [ ] Add continuous delivery/deployment (CD)
-- [ ] Add monitoring and observability
+The project is developed incrementally. The repository contains the local application, Terraform infrastructure configuration, and Kubernetes manifests; the presence of configuration/manifests does not by itself mean that every workload has been deployed and verified in a live EKS environment.
+
+- [x] Build the Notes frontend, backend API, and local PostgreSQL stack with Docker Compose.
+- [x] Define the AWS VPC, EKS managed-node-group, IAM integration, and private RDS foundation in Terraform.
+- [x] Prepare Kubernetes manifests for the application workloads and their configuration.
+- [ ] Complete and verify the application deployment on EKS.
+- [ ] Verify backend connectivity to private RDS from EKS.
+- [ ] Implement CI to test, build, and publish container images.
+- [ ] Implement CD for repeatable Kubernetes deployments.
+- [ ] Add monitoring and observability with Prometheus and Grafana.
 
 ## Author
 
@@ -254,4 +314,4 @@ LinkedIn: [n00shy](https://www.linkedin.com/in/n00shy/)
 
 ---
 
-For learning and portfolio demonstration only. Review infrastructure settings, IAM permissions, application security, and AWS costs before adapting this design for production.
+For learning, experimentation, and portfolio demonstration. You are welcome to fork and adapt the project; review the AWS configuration, IAM permissions, application settings, and costs before using it in your own environment.
