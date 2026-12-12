@@ -1,16 +1,16 @@
 # FullCycle DevOps
 
-A practical, end-to-end DevOps learning project built around a containerized Notes application and an AWS infrastructure foundation. It brings together application containers, Infrastructure as Code, Kubernetes, managed cloud services, and the workflows used to operate an application.
+A practical, end-to-end DevOps project built around a containerized Notes application deployed to Amazon EKS. It brings together application containers, Terraform Infrastructure as Code, AWS managed services, Kubernetes workloads, and ingress-based access.
 
-This is an **experimental and educational project**, not a production-ready product or a claim that every planned stage is complete. The repository is public intentionally: you can study the implementation, clone it, adapt the configuration, and use it as a starting point for your own environment.
+The application has been successfully deployed to the running EKS cluster and verified working end to end, including its backend/database configuration. This remains an **experimental and educational project**, not a claim of production readiness. The repository is public intentionally: you can study the implementation, clone it, adapt the configuration, and use it as a starting point for your own environment.
 
 ## Project goals
 
 - Build and run a multi-tier application locally with Docker Compose.
 - Provision AWS networking and compute/database infrastructure using modular Terraform.
-- Prepare Kubernetes manifests for deploying the frontend and backend to Amazon EKS.
-- Practice configuration management, secrets injection, health checks, and workload deployment.
-- Extend the project incrementally with CI/CD and monitoring/observability.
+- Deploy the frontend and backend workloads to Amazon EKS and expose the application through an Ingress Controller and LoadBalancer.
+- Practice configuration management, secrets injection, health checks, workload scaling, and troubleshooting.
+- Extend the working deployment with CI/CD and monitoring/observability.
 
 ## Architecture overview
 
@@ -39,7 +39,7 @@ Internet ──> Public subnets ──> NAT Gateway    │
                  └─────────────────────────────┘
 ```
 
-The local Docker Compose stack and the AWS/EKS environment are separate deployment paths. Compose is used for local application development; Terraform provisions the AWS foundation; the Kubernetes manifests describe the workloads intended for EKS.
+The local Docker Compose stack and the AWS/EKS environment are separate deployment paths. Compose is used for local application development; Terraform provisions the AWS foundation; Kubernetes runs the deployed application workloads on EKS. The live EKS deployment is working.
 
 ## Application stack
 
@@ -95,9 +95,9 @@ The `k8s/` directory contains the Kubernetes resources prepared for the `fullcyc
 - Secret manifest for the database and bootstrap administrator passwords.
 - Ingress manifest for routing configuration.
 
-The backend Deployment consumes ordinary configuration from `backend-config` and password values from `backend-secret`. It defines startup, readiness, and liveness probes against the Spring Boot Actuator health endpoints. The frontend and backend Deployments are configured with two replicas and resource requests/limits.
+The backend Deployment consumes ordinary configuration from `backend-config` and password values from `backend-secret`. It defines startup, readiness, and liveness probes against the Spring Boot Actuator health endpoints. The frontend and backend Deployments have resource requests/limits. In the currently running cluster, the backend has been scaled to **one replica** during troubleshooting; the live workload setting should be treated as the current operational state.
 
-The manifests are templates for your environment. Before applying them, update the database endpoint in `k8s/config-map.yml`, set the matching database password and bootstrap administrator password in `k8s/secret.yml`, and verify the container image names/tags and ingress settings.
+The manifests are the declarative configuration for the EKS workloads. The deployed application is already running. The database configuration mismatch between the infrastructure/RDS settings and Kubernetes application configuration was corrected, and the application is communicating with its database successfully. For a new environment, update the database endpoint in `k8s/config-map.yml`, set matching database credentials in `k8s/secret.yml`, and verify the container image names/tags and ingress settings.
 
 ### Configuration files and reuse
 
@@ -242,9 +242,21 @@ kubectl get all -n fullcycle-devops
 kubectl get pods -n fullcycle-devops -w
 ```
 
-Check the actual manifest settings and AWS prerequisites before applying. In particular, the RDS endpoint must be reachable from the backend workload, and the ingress controller required by `k8s/ingress.yml` must be installed and configured in the cluster.
+Check the actual manifest settings and AWS prerequisites before applying to another environment. In particular, the RDS endpoint must be reachable from the backend workload, and the ingress controller referenced by `k8s/ingress.yml` must be installed and configured in the cluster. In the current EKS environment, an Ingress Controller is installed in the `kube-kingdom` namespace and provides the LoadBalancer path used to expose the application.
 
 ## Troubleshooting notes
+
+### Application configuration and database alignment
+
+During the EKS deployment, the application initially encountered a configuration mismatch between the database created by the Terraform infrastructure and the database settings consumed by the Kubernetes workloads. The database name and username were aligned across the infrastructure and Kubernetes configuration (`fullcycle` and `dbadmin`), and the application subsequently connected and ran successfully.
+
+### Session expiry and backend replicas
+
+The application also experienced repeated session-expiry / forced-logout behaviour during troubleshooting. The backend workload was scaled down from two replicas to one, and the application was brought to a working state. The current running deployment uses one backend replica. This is the observed project state; it should not be interpreted as a general rule that every session issue is solved by reducing replicas.
+
+### Ingress and external access
+
+An Ingress Controller is installed in the `kube-kingdom` namespace. It provides the LoadBalancer entry point used to expose the application. The controller must be present and healthy for the Ingress resource to route traffic.
 
 ### VPC CNI and node readiness
 
@@ -295,13 +307,14 @@ For the local stack, run `docker compose down`. Use `docker compose down -v` onl
 
 ## Project status and roadmap
 
-The project is developed incrementally. The repository contains the local application, Terraform infrastructure configuration, and Kubernetes manifests; the presence of configuration/manifests does not by itself mean that every workload has been deployed and verified in a live EKS environment.
+The project has passed the initial deployment milestone: the AWS infrastructure and EKS cluster are running, the Kubernetes application workloads have been deployed, database configuration/connectivity has been corrected, and the application is working through the Ingress/LoadBalancer path.
 
-- [x] Build the Notes frontend, backend API, and local PostgreSQL stack with Docker Compose.
-- [x] Define the AWS VPC, EKS managed-node-group, IAM integration, and private RDS foundation in Terraform.
-- [x] Prepare Kubernetes manifests for the application workloads and their configuration.
-- [ ] Complete and verify the application deployment on EKS.
-- [ ] Verify backend connectivity to private RDS from EKS.
+- [x] Build and run the Notes frontend, backend API, and PostgreSQL stack locally with Docker Compose.
+- [x] Provision the AWS VPC, EKS managed-node-group, IAM integration, and private RDS foundation with Terraform.
+- [x] Deploy the application workloads to the EKS cluster.
+- [x] Align Kubernetes database configuration with the Terraform/RDS database (`fullcycle`, user `dbadmin`).
+- [x] Install the Ingress Controller in the `kube-kingdom` namespace and expose the application through its LoadBalancer.
+- [x] Troubleshoot the session-expiry behaviour and scale the running backend workload to one replica.
 - [ ] Implement CI to test, build, and publish container images.
 - [ ] Implement CD for repeatable Kubernetes deployments.
 - [ ] Add monitoring and observability with Prometheus and Grafana.
