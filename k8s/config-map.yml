@@ -8,4 +8,4 @@ data:
   DB_USERNAME: dbadmin
   APP_BOOTSTRAP_ADMIN_USERNAME: admin
   APP_BOOTSTRAP_ADMIN_EMAIL: admin@example.com
-  SPRING_DATASOURCE_URL: "jdbc:postgresql://fullcycle-devops-postgres.cqlwcuwkax2s.us-east-1.rds.amazonaws.com:5432/fullcycle"
+  SPRING_DATASOURCE_URL: "jdbc:postgresql://yourdburl:5432/fullcycle"
