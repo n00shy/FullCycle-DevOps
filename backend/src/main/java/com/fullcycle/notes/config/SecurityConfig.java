@@ -105,7 +105,6 @@ public class SecurityConfig {
                         .requestMatchers("/api/admin/**").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                         .requestMatchers("/api/**").authenticated()
-                        .requestMatchers("/actuator/**").permitAll()
                         .anyRequest().denyAll())
                 .exceptionHandling(config -> config
                         .authenticationEntryPoint((request, response, exception) -> response.sendError(401))

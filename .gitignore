@@ -7,4 +7,6 @@ crash.log
 .terraformrc
 terraform.rc
 .env
+k8s/secret.yml
+k8s/configmap.yml
 
