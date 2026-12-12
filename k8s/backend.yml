@@ -30,11 +30,11 @@ spec:
               protocol: TCP
 
           env:
-            - name: DB_URL
+            - name: SPRING_DATASOURCE_URL
               valueFrom:
                 configMapKeyRef:
                   name: backend-config
-                  key: DB_URL
+                  key: SPRING_DATASOURCE_URL
 
             - name: DB_USERNAME
               valueFrom:

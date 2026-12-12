@@ -1,5 +1,10 @@
 
+# AWS
 variable "aws_region" {
+  type = string
+}
+
+variable "aws_profile" {
   type = string
 }
 
@@ -7,6 +12,7 @@ variable "project_name" {
   type = string
 }
 
+# Network
 variable "vpc_cidr" {
   type = string
 }
@@ -31,10 +37,34 @@ variable "private_subnet_b_cidrs" {
   type = list(string)
 }
 
+variable "enable_nat_gateway" {
+  type = bool
+}
 
-variable "cluster_version" {}
+variable "single_nat_gateway" {
+  type = bool
+}
 
-variable "node_instance_type" {}
+# EKS
+variable "cluster_name" {
+  type = string
+}
+
+variable "cluster_version" {
+  type = string
+}
+
+variable "node_group_name" {
+  type = string
+}
+
+variable "node_instance_type" {
+  type = string
+}
+
+variable "cluster_endpoint_public_access_cidrs" {
+  type = list(string)
+}
 
 variable "node_desired_size" {
   type = number
@@ -48,15 +78,11 @@ variable "node_max_size" {
   type = number
 }
 
-variable "cluster_endpoint_public_access_cidrs" {
-  type = list(string)
+variable "node_disk_size" {
+  type = number
 }
 
-
-variable "db_instance_class" {
-  type = string
-}
-
+# RDS
 variable "db_name" {
   type = string
 }
@@ -70,3 +96,6 @@ variable "db_password" {
   sensitive = true
 }
 
+variable "db_instance_class" {
+  type = string
+}
