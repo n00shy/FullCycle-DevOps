@@ -39,7 +39,7 @@ node_group_name    = "fullcycle-devops-nodes"
 node_instance_type = "t3.medium"
 
 cluster_endpoint_public_access_cidrs = [
-  "156.206.114.11/32"
+  "your ip/32"
 ]
 
 node_desired_size = 2
