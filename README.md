@@ -242,7 +242,7 @@ kubectl get all -n fullcycle-devops
 kubectl get pods -n fullcycle-devops -w
 ```
 
-Check the actual manifest settings and AWS prerequisites before applying to another environment. In particular, the RDS endpoint must be reachable from the backend workload, and the ingress controller referenced by `k8s/ingress.yml` must be installed and configured in the cluster. In the current EKS environment, an Ingress Controller is installed in the `kube-kingdom` namespace and provides the LoadBalancer path used to expose the application.
+Check the actual manifest settings and AWS prerequisites before applying to another environment. In particular, the RDS endpoint must be reachable from the backend workload, and the ingress controller referenced by `k8s/ingress.yml` must be installed and configured in the cluster. In the current EKS environment, an Ingress Controller is installed in the `kube-system` namespace and provides the LoadBalancer path used to expose the application.
 
 ## Troubleshooting notes
 
@@ -256,7 +256,7 @@ The application also experienced repeated session-expiry / forced-logout behavio
 
 ### Ingress and external access
 
-An Ingress Controller is installed in the `kube-kingdom` namespace. It provides the LoadBalancer entry point used to expose the application. The controller must be present and healthy for the Ingress resource to route traffic.
+An Ingress Controller is installed in the `kube-system` namespace. It provides the LoadBalancer entry point used to expose the application. The controller must be present and healthy for the Ingress resource to route traffic.
 
 ### VPC CNI and node readiness
 
@@ -313,7 +313,7 @@ The project has passed the initial deployment milestone: the AWS infrastructure 
 - [x] Provision the AWS VPC, EKS managed-node-group, IAM integration, and private RDS foundation with Terraform.
 - [x] Deploy the application workloads to the EKS cluster.
 - [x] Align Kubernetes database configuration with the Terraform/RDS database (`fullcycle`, user `dbadmin`).
-- [x] Install the Ingress Controller in the `kube-kingdom` namespace and expose the application through its LoadBalancer.
+- [x] Install the Ingress Controller in the `kube-system` namespace and expose the application through its LoadBalancer.
 - [x] Troubleshoot the session-expiry behaviour and scale the running backend workload to one replica.
 - [ ] Implement CI to test, build, and publish container images.
 - [ ] Implement CD for repeatable Kubernetes deployments.
