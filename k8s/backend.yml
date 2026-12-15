@@ -23,7 +23,7 @@ spec:
       containers:
         - name: backend
           image: n00shy/backend-fullcycle:v1
-          imagePullPolicy: IfNotPresent
+          imagePullPolicy: Always
           ports:
             - name: http
               containerPort: 8080
