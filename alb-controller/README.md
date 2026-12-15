@@ -30,6 +30,12 @@ cd alb-controller
 terraform init
 ```
 
+Check whether the existing controller is already managed by Helm:
+
+```bash
+helm list -n kube-system
+```
+
 If the controller is already installed as a Helm release named `aws-load-balancer-controller` in `kube-system`, import it before planning:
 
 ```bash
