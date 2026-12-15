@@ -10,7 +10,7 @@ A three-tier Notes application (React frontend, Spring Boot API, PostgreSQL) dep
 | Backups | Backup retention `0`, no final snapshot, deletion protection off | Automated backups, point-in-time recovery, deletion protection |
 | TLS | HTTP only. The ALB has no certificate and no HTTPS listener | ACM certificate, HTTPS listener, HTTP to HTTPS redirect |
 | NAT | One NAT gateway for both private subnets, and it is always created | One NAT gateway per Availability Zone, or VPC endpoints |
-| Sessions | Spring Session JDBC stores sessions in PostgreSQL using Flyway-managed tables | Shared sessions across backend replicas |
+| Sessions | Configured for Spring Session JDBC in PostgreSQL, with tables managed by Flyway | Verify shared-session behaviour across backend replicas |
 | Container images | Built and pushed by hand, mutable `:v1` tags | CI-built images tagged by commit SHA |
 | Terraform state | Local `terraform.tfstate` | S3 backend with DynamoDB locking |
 | IAM | Roles are looked up by name, not created | Roles and policies defined in code |
