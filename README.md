@@ -10,7 +10,7 @@ A three-tier Notes application (React frontend, Spring Boot API, PostgreSQL) dep
 | Backups | Backup retention `0`, no final snapshot, deletion protection off | Automated backups, point-in-time recovery, deletion protection |
 | TLS | HTTP only. The ALB has no certificate and no HTTPS listener | ACM certificate, HTTPS listener, HTTP to HTTPS redirect |
 | NAT | One NAT gateway for both private subnets, and it is always created | One NAT gateway per Availability Zone, or VPC endpoints |
-| Sessions | Stored in the backend pod's memory | Shared session store, so replicas can be scaled freely |
+| Sessions | Spring Session JDBC stores sessions in PostgreSQL using Flyway-managed tables | Shared sessions across backend replicas |
 | Container images | Built and pushed by hand, mutable `:v1` tags | CI-built images tagged by commit SHA |
 | Terraform state | Local `terraform.tfstate` | S3 backend with DynamoDB locking |
 | IAM | Roles are looked up by name, not created | Roles and policies defined in code |
@@ -52,7 +52,7 @@ The Notes app served through the ALB, with the backend and frontend pods running
 | Layer | Technology | Runs where |
 |---|---|---|
 | Frontend | React 18, TypeScript, Vite, served by nginx | EKS Deployment, 2 replicas |
-| Backend | Java 21, Spring Boot 3.5, Spring Security, Flyway, Actuator | EKS Deployment, 2 replicas |
+| Backend | Java 21, Spring Boot 3.5, Spring Security, Spring Session JDBC, Flyway, Actuator | EKS Deployment, 2 replicas |
 | Database | PostgreSQL 16 on Amazon RDS | Private subnets |
 | Networking | VPC `10.0.0.0/16`, 2 public and 2 private subnets in 2 AZs, IGW, one NAT gateway | Terraform `modules/network` |
 | Cluster | EKS, managed node group of `t3.medium` nodes, Pod Identity agent | Terraform `modules/eks` |
@@ -75,6 +75,7 @@ The application itself has user registration and login, per-user notes with crea
 │   ├── iam/                 # data lookups for existing EKS roles
 │   ├── eks/                 # cluster, managed node group, Pod Identity
 │   └── rds/                 # subnet group, security group, PostgreSQL instance
+├── alb-controller/          # separate Terraform root for the AWS LBC Helm release
 ├── backend/                 # Spring Boot API + Dockerfile + tests
 ├── frontend/                # React app + Dockerfile + nginx config
 ├── k8s/                     # namespace, config, secret example, deployments,
@@ -187,11 +188,11 @@ sed -i "s|n00shy/forntend-fullcycle:v1|$DOCKERHUB_USER/frontend-fullcycle:v1|" k
 
 On macOS, add an empty backup suffix: `sed -i '' "s|...|...|" k8s/backend.yml`.
 
-### 6. Deploy the workloads
+### 6. Manage the AWS Load Balancer Controller
 
-Install the AWS Load Balancer Controller first, following the Amazon EKS guide (https://docs.aws.amazon.com/eks/latest/userguide/aws-load-balancer-controller.html). Without it the Ingress class `alb` has no controller and no load balancer is created.
+After EKS is ready, manage the controller from its separate Terraform root. If the existing controller was installed as a Helm release, import it into this state before applying; see [alb-controller/README.md](alb-controller/README.md) for the exact commands. This stack uses the existing `CloudOpsEKSLoadBalancerControllerRole` through IRSA and does not modify IAM.
 
-Then create the namespace, the config, and the secret, and apply the rest:
+Once the controller is healthy, create the namespace, the config, and the secret, then apply the workloads:
 
 ```bash
 kubectl apply -f k8s/namespace.yml
@@ -329,7 +330,7 @@ These are real gaps, not future polish:
 - **IAM is not in code.** `modules/iam` reads four existing roles by name, so the repo cannot be applied to an empty account as it stands.
 - **No remote state.** There is no `backend` block, so state lives on the machine that ran `apply`.
 - **No CI or CD on the main branch.** Images are built and pushed by hand with a mutable `:v1` tag, and the Deployments use `imagePullPolicy: IfNotPresent`, so a re-pushed tag is not picked up by a running cluster.
-- **Sessions are in pod memory.** With no shared session store and no sticky sessions, more than one backend replica causes random logouts. Either run one replica or add a shared store such as Spring Session JDBC.
+- **Sessions use Spring Session JDBC.** Flyway creates the shared PostgreSQL session tables in `V2__spring_session.sql`; verify login persistence across backend replicas before relying on horizontal scaling.
 - **Actuator is too open.** The security config permits all Actuator endpoints and the frontend nginx proxies `/actuator/`, so metrics are reachable through the load balancer. Only the health endpoints should be public.
 - **No TLS.** No certificate on the ALB, and `SESSION_COOKIE_SECURE` is not set, so it defaults to false.
 - **Database durability.** Single-AZ, backup retention 0, no final snapshot, deletion protection off.
@@ -343,7 +344,7 @@ Roadmap, roughly in order:
 - [ ] Lock Actuator down to `/actuator/health` and keep probes working
 - [ ] CI: backend tests, frontend build, `terraform fmt`/`validate`, image scan, push to ECR with OIDC
 - [ ] Immutable image tags per commit, and a Deployment that rolls on new tags
-- [ ] Shared session store, then two backend replicas
+- [ ] Verify Spring Session JDBC login persistence across both backend replicas
 - [ ] Terraform: remote state in S3 with DynamoDB locking, IAM roles and policies in code, the six unwired variables either connected or removed
 - [ ] CD with Argo CD, so the cluster tracks the repo instead of `kubectl apply`
 - [ ] Prometheus and Grafana with a dashboard and basic alerts
